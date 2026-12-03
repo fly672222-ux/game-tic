@@ -1,0 +1,441 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#f5f3ec">
+  <title>三格之間｜井字遊戲</title>
+  <style>
+    @import url('https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&family=Manrope:wght@400;500;600;700;800&family=Noto+Sans+TC:wght@400;500;600;700;800&display=swap');
+
+    :root {
+      color-scheme: light;
+      --paper: #f5f3ec;
+      --card: #fffefa;
+      --ink: #202b27;
+      --muted: #858c81;
+      --line: #e8e6dd;
+      --green: #366b55;
+      --green-soft: #e8f0e9;
+      --orange: #e99068;
+      --orange-soft: #fdf0e8;
+      --draw: #a1a79e;
+      --shadow: 0 18px 55px rgba(49, 57, 46, .08), 0 2px 8px rgba(49, 57, 46, .04);
+      font-family: 'Manrope', 'Noto Sans TC', sans-serif;
+    }
+
+    * { box-sizing: border-box; }
+    body {
+      min-width: 320px;
+      min-height: 100vh;
+      margin: 0;
+      color: var(--ink);
+      background-color: var(--paper);
+      background-image: radial-gradient(rgba(66, 77, 62, .14) .7px, transparent .7px);
+      background-size: 19px 19px;
+    }
+    button { font: inherit; }
+    .page { width: min(100% - 48px, 1040px); margin: 0 auto; padding: 34px 0 26px; }
+    .topbar { display: flex; align-items: center; justify-content: space-between; margin-bottom: 39px; }
+    .brand { display: flex; align-items: center; gap: 11px; font-size: 15px; font-weight: 800; letter-spacing: -.04em; }
+    .brand-mark { display: grid; width: 34px; height: 34px; place-items: center; border-radius: 11px; color: white; background: var(--green); font-size: 18px; }
+    .top-note { display: flex; align-items: center; gap: 8px; color: var(--muted); font-family: 'DM Mono', monospace; font-size: 10px; letter-spacing: .12em; text-transform: uppercase; }
+    .live-dot { width: 7px; height: 7px; border-radius: 50%; background: #86ad75; box-shadow: 0 0 0 4px rgba(134, 173, 117, .15); }
+
+    .intro { margin-bottom: 25px; }
+    .eyebrow { margin: 0 0 7px; color: var(--green); font-family: 'DM Mono', monospace; font-size: 10px; letter-spacing: .16em; text-transform: uppercase; }
+    h1 { margin: 0; font-size: clamp(28px, 4vw, 38px); line-height: 1.2; letter-spacing: -.055em; }
+    .subtitle { margin: 9px 0 0; color: var(--muted); font-size: 13px; }
+
+    .game-layout { display: grid; grid-template-columns: minmax(0, 1fr) 286px; gap: 19px; align-items: stretch; }
+    .game-card, .side-card { border: 1px solid rgba(227, 225, 215, .9); border-radius: 19px; background: var(--card); box-shadow: var(--shadow); }
+    .game-card { padding: 26px 34px 23px; }
+    .game-top { display: flex; align-items: center; justify-content: space-between; gap: 16px; margin-bottom: 23px; }
+    .round-label { color: var(--muted); font-family: 'DM Mono', monospace; font-size: 10px; letter-spacing: .09em; text-transform: uppercase; }
+    .mode-switch { display: inline-flex; padding: 4px; border: 1px solid var(--line); border-radius: 10px; background: #f8f7f2; }
+    .mode-btn { padding: 8px 11px; border: 0; border-radius: 7px; color: #778078; background: transparent; cursor: pointer; font-size: 11px; font-weight: 700; transition: .18s ease; }
+    .mode-btn[aria-pressed="true"] { color: var(--ink); background: white; box-shadow: 0 1px 4px rgba(0,0,0,.1); }
+    .mode-btn:focus-visible, .square:focus-visible, .action-btn:focus-visible, .reset-link:focus-visible { outline: 3px solid rgba(54, 107, 85, .36); outline-offset: 3px; }
+
+    .players { display: grid; grid-template-columns: 1fr 1fr; gap: 11px; margin-bottom: 20px; }
+    .player-card { display: flex; align-items: center; gap: 10px; min-height: 60px; padding: 10px 13px; border: 1px solid var(--line); border-radius: 12px; background: #fffefa; transition: .2s ease; }
+    .player-card.active { border-color: #9fbea9; background: #f5f9f4; box-shadow: inset 0 0 0 1px rgba(54,107,85,.08); }
+    .player-card.active.orange-turn { border-color: #efc0a8; background: #fff8f3; box-shadow: inset 0 0 0 1px rgba(233,144,104,.08); }
+    .player-mark { display: grid; width: 34px; height: 34px; flex: 0 0 auto; place-items: center; border-radius: 9px; color: var(--green); background: var(--green-soft); font-size: 18px; font-weight: 800; }
+    .player-mark.o { color: var(--orange); background: var(--orange-soft); }
+    .player-info { min-width: 0; }
+    .player-name { overflow: hidden; color: #727a71; font-size: 10px; font-weight: 700; text-overflow: ellipsis; white-space: nowrap; }
+    .player-score { margin-top: 1px; font-size: 16px; font-weight: 800; line-height: 1.1; }
+    .turn-tag { margin-left: auto; color: var(--green); font-family: 'DM Mono', monospace; font-size: 8px; letter-spacing: .08em; opacity: 0; transition: opacity .2s; }
+    .player-card.active .turn-tag { opacity: 1; }
+    .player-card.active.orange-turn .turn-tag { color: #ca754e; }
+
+    .board-wrap { position: relative; width: min(100%, 400px); margin: 0 auto; }
+    .board { display: grid; grid-template-columns: repeat(3, 1fr); gap: 9px; aspect-ratio: 1; }
+    .square { display: grid; min-width: 0; place-items: center; border: 1px solid #e6e5dc; border-radius: 15px; color: var(--ink); background: #fbfaf6; cursor: pointer; font-family: 'Manrope', sans-serif; font-size: clamp(47px, 9vw, 72px); font-weight: 700; line-height: 1; transition: transform .13s ease, background .18s ease, border-color .18s ease, box-shadow .18s ease; }
+    .square:not(:disabled):hover { transform: translateY(-2px); border-color: #b8c9ba; background: #f4f8f2; box-shadow: 0 5px 12px rgba(54,107,85,.08); }
+    .square:active:not(:disabled) { transform: translateY(0) scale(.98); }
+    .square:disabled { cursor: default; }
+    .square.x { color: var(--green); }
+    .square.o { color: var(--orange); }
+    .square.winner { border-color: transparent; color: white; background: var(--green); animation: pop .3s ease both; }
+    .square.winner.o-win { background: var(--orange); }
+    @keyframes pop { 0% { transform: scale(.92); } 70% { transform: scale(1.06); } 100% { transform: scale(1); } }
+    .board-status { display: flex; min-height: 39px; align-items: center; justify-content: center; gap: 8px; color: #727a71; font-size: 12px; font-weight: 600; text-align: center; }
+    .status-glyph { color: var(--green); font-size: 14px; }
+    .board-status.win .status-glyph { color: var(--orange); }
+    .board-status.draw .status-glyph { color: var(--draw); }
+    .game-actions { display: flex; justify-content: center; gap: 9px; padding-top: 3px; }
+    .action-btn { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 39px; padding: 0 16px; border: 1px solid var(--line); border-radius: 9px; color: #687168; background: white; cursor: pointer; font-size: 11px; font-weight: 700; transition: .16s ease; }
+    .action-btn:hover { border-color: #b9c8b9; color: var(--green); background: #f8faf6; }
+    .action-btn.primary { border-color: var(--green); color: white; background: var(--green); box-shadow: 0 4px 10px rgba(54,107,85,.15); }
+    .action-btn.primary:hover { border-color: #285840; background: #285840; }
+    .action-btn svg { width: 14px; height: 14px; }
+
+    .sidebar { display: flex; flex-direction: column; gap: 14px; }
+    .side-card { padding: 20px 20px 18px; }
+    .side-heading { display: flex; align-items: center; justify-content: space-between; margin-bottom: 15px; }
+    .side-heading h2 { margin: 0; font-size: 12px; font-weight: 800; letter-spacing: -.02em; }
+    .side-icon { color: #969e91; font-size: 15px; }
+    .score-row { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 7px; }
+    .score-box { padding: 11px 5px 10px; border-radius: 10px; background: #f7f6f0; text-align: center; }
+    .score-box strong { display: block; font-family: 'DM Mono', monospace; font-size: 20px; font-weight: 500; line-height: 1.1; }
+    .score-box span { display: block; margin-top: 5px; color: var(--muted); font-size: 9px; font-weight: 700; }
+    .score-box.x-score strong { color: var(--green); }
+    .score-box.o-score strong { color: var(--orange); }
+    .reset-link { display: block; margin: 13px auto 0; padding: 4px 8px; border: 0; color: #92988f; background: transparent; cursor: pointer; font-size: 10px; font-weight: 600; transition: color .16s; }
+    .reset-link:hover { color: #bd7050; }
+    .divider { height: 1px; margin: 17px 0; background: var(--line); }
+    .how-list { display: grid; gap: 11px; margin: 0; padding: 0; list-style: none; }
+    .how-list li { display: flex; align-items: flex-start; gap: 9px; color: #747b73; font-size: 10px; line-height: 1.6; }
+    .step { display: grid; width: 18px; height: 18px; flex: 0 0 auto; place-items: center; border-radius: 6px; color: var(--green); background: var(--green-soft); font-family: 'DM Mono', monospace; font-size: 9px; }
+    .tip-card { position: relative; overflow: hidden; flex: 1; min-height: 114px; border-color: transparent; color: #f8f7ee; background: #416a55; }
+    .tip-card::after { position: absolute; right: -13px; bottom: -38px; width: 118px; height: 118px; border: 1px solid rgba(255,255,255,.14); border-radius: 50%; box-shadow: 0 0 0 13px rgba(255,255,255,.04), 0 0 0 27px rgba(255,255,255,.035); content: ''; }
+    .tip-card .side-heading { margin-bottom: 9px; }
+    .tip-card .side-heading h2 { font-size: 11px; }
+    .tip-card .side-icon { color: #e4bf89; }
+    .tip-card p { max-width: 190px; margin: 0; color: rgba(255,255,255,.77); font-size: 10px; line-height: 1.8; }
+    .tip-card em { color: #f3d3a8; font-style: normal; }
+    footer { display: flex; justify-content: space-between; margin-top: 23px; color: #a0a397; font-family: 'DM Mono', monospace; font-size: 9px; letter-spacing: .04em; }
+
+    @media (min-width: 1000px) {
+      .game-card { padding-right: 40px; padding-left: 40px; }
+    }
+    @media (max-width: 760px) {
+      .page { width: min(100% - 32px, 520px); padding-top: 22px; }
+      .topbar { margin-bottom: 29px; }
+      .game-layout { grid-template-columns: 1fr; }
+      .game-card { padding: 20px 18px 18px; }
+      .sidebar { display: grid; grid-template-columns: 1fr 1fr; align-items: stretch; }
+      .side-card { padding: 17px; }
+      .tip-card { min-height: auto; }
+      .tip-card p { max-width: 100%; }
+      .game-top { margin-bottom: 18px; }
+      .board-wrap { width: min(100%, 380px); }
+    }
+    @media (max-width: 430px) {
+      .page { width: calc(100% - 24px); }
+      .top-note { font-size: 8px; }
+      .game-card { padding: 16px 13px; }
+      .mode-btn { padding: 7px 8px; font-size: 10px; }
+      .players { gap: 7px; }
+      .player-card { gap: 7px; padding: 8px; }
+      .player-mark { width: 30px; height: 30px; }
+      .player-name { font-size: 9px; }
+      .turn-tag { font-size: 7px; }
+      .board { gap: 7px; }
+      .square { border-radius: 12px; }
+      .sidebar { grid-template-columns: 1fr; }
+      footer { font-size: 8px; }
+    }
+    @media (prefers-reduced-motion: reduce) {
+      *, *::before, *::after { scroll-behavior: auto !important; animation-duration: .01ms !important; transition-duration: .01ms !important; }
+    }
+  </style>
+</head>
+<body>
+  <div class="page">
+    <header class="topbar">
+      <div class="brand"><span class="brand-mark" aria-hidden="true">✳</span><span>小小遊戲室</span></div>
+      <div class="top-note"><span class="live-dot" aria-hidden="true"></span> READY WHEN YOU ARE</div>
+    </header>
+
+    <main>
+      <div class="intro">
+        <p class="eyebrow">A LITTLE GAME FOR TWO</p>
+        <h1>三格之間</h1>
+        <p class="subtitle">簡單的規則，剛剛好的小小較量。</p>
+      </div>
+
+      <div class="game-layout">
+        <section class="game-card" aria-label="井字遊戲">
+          <div class="game-top">
+            <span class="round-label" id="roundLabel">ROUND 01</span>
+            <div class="mode-switch" role="group" aria-label="選擇遊戲模式">
+              <button class="mode-btn" type="button" data-mode="local" aria-pressed="true">雙人同樂</button>
+              <button class="mode-btn" type="button" data-mode="computer" aria-pressed="false">挑戰電腦</button>
+            </div>
+          </div>
+
+          <div class="players" aria-label="玩家分數">
+            <div class="player-card active" id="playerX">
+              <span class="player-mark" aria-hidden="true">×</span>
+              <div class="player-info"><div class="player-name" id="nameX">玩家 1</div><div class="player-score" id="scoreX">0</div></div>
+              <span class="turn-tag">TURN</span>
+            </div>
+            <div class="player-card" id="playerO">
+              <span class="player-mark o" aria-hidden="true">○</span>
+              <div class="player-info"><div class="player-name" id="nameO">玩家 2</div><div class="player-score" id="scoreO">0</div></div>
+              <span class="turn-tag">TURN</span>
+            </div>
+          </div>
+
+          <div class="board-wrap">
+            <div class="board" id="board" role="grid" aria-label="井字遊戲棋盤"></div>
+          </div>
+          <div class="board-status" id="status" aria-live="polite"><span class="status-glyph" aria-hidden="true">●</span><span id="statusText">玩家 1 的回合</span></div>
+
+          <div class="game-actions">
+            <button class="action-btn" id="resetRound" type="button" aria-label="重新開始這一局">
+              <svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M20 7v5h-5M4 17v-5h5" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/><path d="M5.5 9A7 7 0 0 1 17 5.5L20 8M4 16l3-3m.5 2A7 7 0 0 0 19 15" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
+              重新開始
+            </button>
+            <button class="action-btn primary" id="nextRound" type="button" aria-label="開始下一局">
+              下一局 <span aria-hidden="true">→</span>
+            </button>
+          </div>
+        </section>
+
+        <aside class="sidebar" aria-label="遊戲資訊">
+          <section class="side-card">
+            <div class="side-heading"><h2>本場戰績</h2><span class="side-icon" aria-hidden="true">◷</span></div>
+            <div class="score-row">
+              <div class="score-box x-score"><strong id="winsX">0</strong><span>× 獲勝</span></div>
+              <div class="score-box"><strong id="draws">0</strong><span>平手</span></div>
+              <div class="score-box o-score"><strong id="winsO">0</strong><span>○ 獲勝</span></div>
+            </div>
+            <button class="reset-link" id="resetScore" type="button">清除本場紀錄</button>
+            <div class="divider"></div>
+            <div class="side-heading"><h2>怎麼玩</h2><span class="side-icon" aria-hidden="true">⌘</span></div>
+            <ol class="how-list">
+              <li><span class="step">01</span><span>輪流在空格放上自己的記號。</span></li>
+              <li><span class="step">02</span><span>先連成一條直線的玩家獲勝。</span></li>
+              <li><span class="step">03</span><span>棋盤填滿時仍未分勝負，就是平手。</span></li>
+            </ol>
+          </section>
+          <section class="side-card tip-card">
+            <div class="side-heading"><h2>小小提示</h2><span class="side-icon" aria-hidden="true">✳</span></div>
+            <p>棋盤中央最多有<em>四種連線</em>，先佔住它，常常能掌握主動權。</p>
+          </section>
+        </aside>
+      </div>
+    </main>
+
+    <footer><span>TAKE A MOMENT, MAKE A MOVE.</span><span>× &nbsp; ○ &nbsp; ×</span></footer>
+  </div>
+
+  <script>
+    (() => {
+      const WIN_LINES = [
+        [0, 1, 2], [3, 4, 5], [6, 7, 8],
+        [0, 3, 6], [1, 4, 7], [2, 5, 8],
+        [0, 4, 8], [2, 4, 6]
+      ];
+      const boardEl = document.getElementById('board');
+      const statusEl = document.getElementById('status');
+      const statusText = document.getElementById('statusText');
+      const modeButtons = [...document.querySelectorAll('.mode-btn')];
+      let board = Array(9).fill(null);
+      let current = 'X';
+      let mode = 'local';
+      let gameOver = false;
+      let round = 1;
+      let computerTimer = null;
+      let scores = { X: 0, O: 0, draws: 0 };
+
+      function createBoard() {
+        boardEl.replaceChildren();
+        board.forEach((mark, index) => {
+          const cell = document.createElement('button');
+          cell.type = 'button';
+          cell.className = 'square';
+          cell.setAttribute('role', 'gridcell');
+          cell.dataset.index = index;
+          cell.setAttribute('aria-label', `第 ${Math.floor(index / 3) + 1} 列第 ${index % 3 + 1} 行，${mark ? (mark === 'X' ? '叉叉' : '圈圈') : '空格'}`);
+          cell.textContent = mark === 'X' ? '×' : mark === 'O' ? '○' : '';
+          if (mark) cell.classList.add(mark.toLowerCase());
+          cell.disabled = gameOver || Boolean(mark) || (mode === 'computer' && current === 'O');
+          cell.addEventListener('click', () => play(index));
+          boardEl.append(cell);
+        });
+      }
+
+      function getWinner(state = board) {
+        for (const line of WIN_LINES) {
+          const [a, b, c] = line;
+          if (state[a] && state[a] === state[b] && state[a] === state[c]) {
+            return { mark: state[a], line };
+          }
+        }
+        return null;
+      }
+
+      function setStatus(message, result = '') {
+        statusText.textContent = message;
+        statusEl.className = `board-status${result ? ` ${result}` : ''}`;
+        const glyph = statusEl.querySelector('.status-glyph');
+        glyph.textContent = result === 'win' ? '✦' : result === 'draw' ? '◇' : '●';
+      }
+
+      function updatePlayers() {
+        document.getElementById('nameX').textContent = mode === 'computer' ? '你' : '玩家 1';
+        document.getElementById('nameO').textContent = mode === 'computer' ? '電腦' : '玩家 2';
+        document.getElementById('playerX').classList.toggle('active', !gameOver && current === 'X');
+        document.getElementById('playerO').classList.toggle('active', !gameOver && current === 'O');
+        document.getElementById('playerX').classList.remove('orange-turn');
+        document.getElementById('playerO').classList.toggle('orange-turn', !gameOver && current === 'O');
+      }
+
+      function updateScores() {
+        document.getElementById('scoreX').textContent = scores.X;
+        document.getElementById('scoreO').textContent = scores.O;
+        document.getElementById('winsX').textContent = scores.X;
+        document.getElementById('winsO').textContent = scores.O;
+        document.getElementById('draws').textContent = scores.draws;
+      }
+
+      function render() {
+        createBoard();
+        updatePlayers();
+        document.getElementById('roundLabel').textContent = `ROUND ${String(round).padStart(2, '0')}`;
+      }
+
+      function endGame(result) {
+        gameOver = true;
+        if (result.mark) {
+          scores[result.mark] += 1;
+          result.line.forEach(index => {
+            const cell = boardEl.children[index];
+            cell.classList.add('winner');
+            if (result.mark === 'O') cell.classList.add('o-win');
+          });
+          const winnerName = result.mark === 'X' ? (mode === 'computer' ? '你' : '玩家 1') : (mode === 'computer' ? '電腦' : '玩家 2');
+          setStatus(`${winnerName}獲勝！漂亮的一手。`, 'win');
+        } else {
+          scores.draws += 1;
+          setStatus('平手！這局不分上下。', 'draw');
+        }
+        [...boardEl.children].forEach(cell => { cell.disabled = true; });
+        updatePlayers();
+        updateScores();
+      }
+
+      function play(index, fromComputer = false) {
+        if (gameOver || board[index] || (mode === 'computer' && current === 'O' && !fromComputer)) return;
+        board[index] = current;
+        const result = getWinner();
+        render();
+        if (result) return endGame(result);
+        if (board.every(Boolean)) return endGame({ mark: null });
+        current = current === 'X' ? 'O' : 'X';
+        render();
+        const label = mode === 'computer' && current === 'O' ? '電腦' : current === 'X' ? (mode === 'computer' ? '你' : '玩家 1') : '玩家 2';
+        setStatus(`${label}的回合`);
+        if (mode === 'computer' && current === 'O') {
+          window.clearTimeout(computerTimer);
+          computerTimer = window.setTimeout(computerMove, 420);
+        }
+      }
+
+      function minimax(state, maximizing, depth) {
+        const outcome = getWinner(state);
+        if (outcome) return outcome.mark === 'O' ? 10 - depth : depth - 10;
+        if (state.every(Boolean)) return 0;
+        if (maximizing) {
+          let best = -Infinity;
+          state.forEach((value, i) => {
+            if (!value) {
+              state[i] = 'O';
+              best = Math.max(best, minimax(state, false, depth + 1));
+              state[i] = null;
+            }
+          });
+          return best;
+        }
+        let best = Infinity;
+        state.forEach((value, i) => {
+          if (!value) {
+            state[i] = 'X';
+            best = Math.min(best, minimax(state, true, depth + 1));
+            state[i] = null;
+          }
+        });
+        return best;
+      }
+
+      function computerMove() {
+        if (gameOver || mode !== 'computer' || current !== 'O') return;
+        let bestScore = -Infinity;
+        let bestMoves = [];
+        board.forEach((value, i) => {
+          if (value) return;
+          board[i] = 'O';
+          const score = minimax(board, false, 0);
+          board[i] = null;
+          if (score > bestScore) { bestScore = score; bestMoves = [i]; }
+          else if (score === bestScore) bestMoves.push(i);
+        });
+        const move = bestMoves[Math.floor(Math.random() * bestMoves.length)];
+        if (move !== undefined) play(move, true);
+      }
+
+      function startNextRound() {
+        window.clearTimeout(computerTimer);
+        board = Array(9).fill(null);
+        current = 'X';
+        gameOver = false;
+        round += 1;
+        render();
+        setStatus(mode === 'computer' ? '你的回合' : '玩家 1 的回合');
+      }
+
+      function resetRound() {
+        window.clearTimeout(computerTimer);
+        board = Array(9).fill(null);
+        current = 'X';
+        gameOver = false;
+        render();
+        setStatus(mode === 'computer' ? '你的回合' : '玩家 1 的回合');
+      }
+
+      modeButtons.forEach(button => button.addEventListener('click', () => {
+        if (mode === button.dataset.mode) return;
+        window.clearTimeout(computerTimer);
+        mode = button.dataset.mode;
+        scores = { X: 0, O: 0, draws: 0 };
+        round = 1;
+        board = Array(9).fill(null);
+        current = 'X';
+        gameOver = false;
+        modeButtons.forEach(item => item.setAttribute('aria-pressed', String(item === button)));
+        render();
+        updateScores();
+        setStatus(mode === 'computer' ? '你的回合' : '玩家 1 的回合');
+      }));
+
+      document.getElementById('resetRound').addEventListener('click', resetRound);
+      document.getElementById('nextRound').addEventListener('click', startNextRound);
+      document.getElementById('resetScore').addEventListener('click', () => {
+        scores = { X: 0, O: 0, draws: 0 };
+        round = 1;
+        updateScores();
+        resetRound();
+      });
+
+      render();
+      updateScores();
+      setStatus('玩家 1 的回合');
+    })();
+  </script>
+</body>
+</html>
